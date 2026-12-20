@@ -140,6 +140,11 @@ Licensed under ODbL
 © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright)  
 Licensed under ODbL
 
+### Pacific Ocean Map
+
+Elevation: [OpenFront's giant world map](https://drive.google.com/file/d/1W2oMPj1L5zWRyPhh8LfmnY3_kve-FBR2/view) <br>
+Land outlines and rivers: Natural Earth
+
 ### Brahmaputra Map
 
 River outlines and islands: © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright)  
