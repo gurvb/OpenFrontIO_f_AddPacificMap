@@ -2,7 +2,7 @@
   "$schema": "../../../info.schema.json",
   "id": "PacificOcean",
   "name": "Pacific Ocean",
-  "display_name": "PacificOcean",
+  "display_name": "Pacific Ocean",
   "location": { "lat": 0, "lon": 160 },
   "translation_key": "map.pacificocean",
   "description": "The Pacific Ocean is the largest body of water on Earth, larger than every single landmass on Earth combined and taking up around 32% of its surface area.",
@@ -410,10 +410,10 @@
       },
       {
         "height": 4012,
-        "width": 2402,
+        "width": 2401,
         "x": 2563,
         "y": 0
-      },
+      }
     ]
   },
   "themes": ["north_america", "south_america", "asia", "oceania"]

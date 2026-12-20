@@ -1,6 +1,4 @@
 {
-  "$schema": "../../../info.schema.json",
-  "author": "Gurvb",
   "categories": [
     "north_america",
     "south_america",
@@ -666,10 +664,10 @@
       },
       {
         "height": 4012,
-        "width": 2402,
+        "width": 2401,
         "x": 2563,
         "y": 0
-      },
+      }
     ]
   },
   "themes": [
