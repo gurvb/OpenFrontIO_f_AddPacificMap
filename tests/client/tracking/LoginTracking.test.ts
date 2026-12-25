@@ -1,13 +1,13 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { AnalyticsEvent } from "../../src/client/Analytics";
+import type { AnalyticsEvent } from "../../../src/client/tracking/Analytics";
 
 const auth = vi.hoisted(() => ({ publicId: null as string | null }));
 const portal = vi.hoisted(() => ({ on: false }));
 
-vi.mock("../../src/client/Auth", () => ({
+vi.mock("../../../src/client/Auth", () => ({
   currentPublicId: () => auth.publicId,
 }));
-vi.mock("../../src/client/GamePortal", () => ({
+vi.mock("../../../src/client/GamePortal", () => ({
   gamePortal: { isOnGamePortal: () => portal.on },
 }));
 
@@ -23,10 +23,11 @@ import {
   resetLoginPromptsForTest,
   resolveLoginReturn,
   trackEmailLoginFail,
+  trackGuestSignedIn,
   trackLoginFail,
   trackLoginPrompt,
   trackLoginStart,
-} from "../../src/client/LoginTracking";
+} from "../../../src/client/tracking/LoginTracking";
 
 function fakeEvents() {
   const track = vi.fn<(e: AnalyticsEvent) => void>();
@@ -272,6 +273,27 @@ describe("resolveLoginReturn", () => {
     resolveLoginReturn(ev)();
     sessionStorage.setItem("login-attempt", "{not json");
     resolveLoginReturn(ev)();
+    expect(ev.tracked()).toEqual([]);
+  });
+});
+
+describe("trackGuestSignedIn", () => {
+  it("records the guest a portal player signed in from", () => {
+    const ev = fakeEvents();
+    portal.on = true;
+    trackGuestSignedIn("GuestPub1", "crazygames", ev);
+    expect(ev.tracked()).toEqual([
+      {
+        event: "guest_signed_in",
+        guest_public_id: "GuestPub1",
+        method: "crazygames",
+      },
+    ]);
+  });
+
+  it("sends nothing for an id the API would refuse", () => {
+    const ev = fakeEvents();
+    trackGuestSignedIn("not a public id", "poki", ev);
     expect(ev.tracked()).toEqual([]);
   });
 });

@@ -25,7 +25,6 @@ import { responseHasLinkedIdentity } from "./AccountIdentity";
 import { adGatekeeper } from "./AdGatekeeper";
 import { loadAdmiral, onAdmiralMeasured } from "./Admiral";
 import { wasAdmitted } from "./AdmittedLobbies";
-import { analyticsSession, startAnalyticsSession } from "./AnalyticsSession";
 import {
   getUserMe,
   invalidateUserMe,
@@ -83,12 +82,12 @@ import {
   isSteamShell,
   type DesktopUpdateState,
 } from "./DesktopShell";
-import "./FeaturedStream";
 import {
   claimGameClientReload,
   loadGameClient,
   prefetchGameClient,
 } from "./GameClientLoader";
+import "./FeaturedStream";
 import {
   GameModeSelector,
   joinIsGateable,
@@ -100,12 +99,16 @@ import { GameStartingModal } from "./GameStartingModal";
 import { reportStalePages } from "./GraphicsCrashMarker";
 import { syncHashedEmail } from "./HashedEmail";
 import type { HelpModal } from "./HelpModal";
-import "./HomepagePromos";
 import type { HostLobbyModal as HostPrivateLobbyModal } from "./HostLobbyModal";
+import "./HomepagePromos";
 import { applyHudOpacity } from "./HudOpacity";
 import { applyHudScale } from "./HudScale";
 import { showInGameAlert, showInGameConfirm } from "./InGameModal";
 import type { JoinLobbyModal } from "./JoinLobbyModal";
+import {
+  analyticsSession,
+  startAnalyticsSession,
+} from "./tracking/AnalyticsSession";
 // The LangSelector class is used as a type; retain this for registration.
 // oxlint-disable-next-line import/no-duplicates -- Required custom-element registration.
 import "./LangSelector";
@@ -117,7 +120,6 @@ import {
   SendToggleGameStartTimer,
   SendUpdateGameConfigIntentEvent,
 } from "./LobbyEvents";
-import { resolveLoginReturn } from "./LoginTracking";
 import type { MatchmakingModal, MatchmakingMode } from "./Matchmaking";
 import {
   hideMenuChrome,
@@ -180,6 +182,7 @@ import type { SteamSkinDropModal } from "./SteamSkinDropModal";
 import type { StoreModal } from "./Store";
 import { initTelemetry } from "./Telemetry";
 import type { TokenLoginModal } from "./TokenLoginModal";
+import { resolveLoginReturn } from "./tracking/LoginTracking";
 import {
   clearTurnstilePass,
   hasValidTurnstilePass,
@@ -572,10 +575,15 @@ class Client {
     // Register modals with the URL router. Lobby modals (join/host) and
     // matchmaking are intentionally omitted — they own their own URL state
     // (path-based) or none at all.
-    modalRouter.register("store", {
-      tag: "store-modal",
-      pageId: "page-item-store",
-    });
+    // Game portals have no checkout: there, store links (a lapsed
+    // subscription's prompt, a shared link) are unknown modals, which the
+    // router strips.
+    if (!gamePortal.isOnGamePortal()) {
+      modalRouter.register("store", {
+        tag: "store-modal",
+        pageId: "page-item-store",
+      });
+    }
     modalRouter.register("settings", {
       tag: "user-setting",
       pageId: "page-settings",
@@ -2008,7 +2016,7 @@ class Client {
     if (decodedHash.startsWith("#affiliate=")) {
       const affiliateCode = decodedHash.replace("#affiliate=", "");
       strip();
-      if (affiliateCode) {
+      if (affiliateCode && !gamePortal.isOnGamePortal()) {
         loadModal("store-modal").then(
           () => this.storeModal?.open({ affiliateCode }),
           (err) => console.error("store-modal failed to load:", err),

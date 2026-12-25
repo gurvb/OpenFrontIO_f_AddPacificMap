@@ -31,6 +31,7 @@ import {
   ReplaySpeedChangeEvent,
 } from "./InputHandler";
 import { startSingleplayerHeartbeat } from "./SingleplayerHeartbeat";
+import { analyticsPlatform } from "./tracking/Analytics";
 import {
   defaultReplaySpeedMultiplier,
   ReplaySpeedMultiplier,
@@ -338,6 +339,7 @@ export class LocalServer {
         clientID: this.clientID!,
         stats: this.allPlayersStats[this.clientID!],
         cosmetics: startPlayer?.cosmetics,
+        platform: analyticsPlatform(),
       },
     ];
     const record = createPartialGameRecord(

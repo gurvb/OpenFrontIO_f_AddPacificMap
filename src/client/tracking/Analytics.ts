@@ -2,30 +2,35 @@ import type {
   StoreOpenSource,
   StorePlacement,
 } from "@openfront/shared/ApiSchemas";
-import { getApiBase } from "./ApiBase";
+import {
+  type AnalyticsPlatform,
+  CLIENT_PLATFORM_PARAM,
+} from "@openfront/shared/WireSchemas";
+import { getApiBase } from "../ApiBase";
 import {
   currentSessionSub,
   knownSignedOut,
   peekAuthHeader,
   sessionSubOf,
-} from "./Auth";
-import type { DeluxePlacement } from "./components/deluxe/DeluxeOffer";
-import { crazyGamesSDK } from "./CrazyGamesSDK";
-import { isDesktopShell, isIosAppShell, isSteamShell } from "./DesktopShell";
-import { currentGameVersion } from "./GameVersion";
-import { all, type Cleanup, on } from "./Lifecycle";
+} from "../Auth";
+import type { DeluxePlacement } from "../components/deluxe/DeluxeOffer";
+import { crazyGamesSDK } from "../CrazyGamesSDK";
+import { isDesktopShell, isIosAppShell, isSteamShell } from "../DesktopShell";
+import type { GamePortalName } from "../GamePortal";
+import { currentGameVersion } from "../GameVersion";
+import { all, type Cleanup, on } from "../Lifecycle";
+import { Platform } from "../Platform";
+import type { CtaVariant } from "../scenario/MakeYourOwn";
+import { generateCryptoRandomUUID } from "../Utils";
 import type {
   LoginFailReason,
   LoginMethod,
   LoginTrigger,
 } from "./LoginTracking";
-import { Platform } from "./Platform";
 import type {
   ProgressionViewSource,
   XpPanelViewState,
 } from "./ProgressionTracking";
-import type { CtaVariant } from "./scenario/MakeYourOwn";
-import { generateCryptoRandomUUID } from "./Utils";
 
 // Player analytics: every client event goes through one tracker, which sends
 // them to the API's POST /events (infra lib/ClientEvents.ts) every 30 s and
@@ -51,10 +56,12 @@ const FLUSH_MS = 30_000;
 // 30 s flush keeps the queue far below that.
 const MAX_BATCH = 50;
 // The events whose fields describe the signed-in account (what it can open or
-// owns): sent only as the account they were tracked for.
+// owns, or the guest it signed in from): sent only as the account they were
+// tracked for.
 const ACCOUNT_EVENTS: ReadonlySet<AnalyticsEvent["event"]> = new Set([
   "editor_cta_impression",
   "editor_cta_click",
+  "guest_signed_in",
 ]);
 // How many flushes an account's event waits for its token (~5 min).
 const MAX_WAITS = 10;
@@ -94,6 +101,15 @@ export type AnalyticsEvent =
         | "scenario_header_button"
         | DeluxePlacement;
       variant: Exclude<CtaVariant, "hidden">;
+    }
+  | {
+      // The Steam store widget (components/SteamWishlist) and the "Buy on
+      // Steam" button (components/SteamWishlistButton). placement is the
+      // UTM campaign. Clicks inside the widget's iframe are Steam's and can't
+      // be seen, so only the button sends clicks.
+      event: "steam_cta_view" | "steam_cta_click";
+      placement: string;
+      kind: "widget" | "button";
     }
   | { event: "shop_tab"; tab: string; sub_tab?: string }
   | { event: "shop_close"; seconds: number; items_seen: number }
@@ -170,6 +186,12 @@ export type AnalyticsEvent =
       new_account?: boolean;
       previous_public_id?: string;
       attempt_id?: string;
+    }
+  // A game-portal guest signed in through the portal (LoginTracking).
+  | {
+      event: "guest_signed_in";
+      guest_public_id: string;
+      method: GamePortalName;
     };
 
 // What a buy button press did: "sent" to the purchase, or stopped before it.
@@ -183,7 +205,7 @@ export type BuyClickResult =
 type QueuedEvent = AnalyticsEvent & { event_id: string; client_ts: number };
 
 export interface EventsBody {
-  platform: "web" | "steam" | "crazygames" | "android" | "ios";
+  platform: AnalyticsPlatform;
   client_version: string;
   device: "desktop" | "mobile" | "tablet";
   session_id: string;
@@ -202,6 +224,17 @@ export function analyticsPlatform(): EventsBody["platform"] {
   if (isDesktopShell()) return "android";
   if (crazyGamesSDK.isOnCrazyGames()) return "crazygames";
   return "web";
+}
+
+// The URL with this client's platform added as a query parameter, for the
+// API and game server calls whose spend or order is recorded per platform
+// (shop buys, checkout, reward claims, donations, lobby queue and boost) and
+// for the game socket. Analytics only: nothing is decided on it. A query
+// parameter rather than a header, so an API or game server that doesn't read
+// it yet ignores it, and no CORS preflight changes.
+export function withClientPlatform(url: string): string {
+  const separator = url.includes("?") ? "&" : "?";
+  return `${url}${separator}${CLIENT_PLATFORM_PARAM}=${analyticsPlatform()}`;
 }
 
 export function analyticsDevice(): EventsBody["device"] {
